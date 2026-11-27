@@ -219,13 +219,20 @@ async function consultarVentanillaSocialDNP(tipoDoc, numDoc) {
   }
 
   // 1. Obtener página base para extraer cookies de sesión y el nonce dinámico
-  const resHome = await fetch(VENTANILLA_SOCIAL_BASE, {
-    headers: {
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-      'Accept-Language': 'es-CO,es;q=0.9'
-    }
-  });
+  let resHome;
+  try {
+    resHome = await fetch(VENTANILLA_SOCIAL_BASE, {
+      signal: AbortSignal.timeout(15000),
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'es-CO,es;q=0.9'
+      }
+    });
+  } catch (err) {
+    const causeDetail = err.cause?.code || err.cause?.message || err.message;
+    throw new Error(`Fallo de red conectando al DNP: ${causeDetail}`);
+  }
 
   if (!resHome.ok) {
     throw new Error(`No fue posible conectar con Ventanilla Social DNP (HTTP ${resHome.status}).`);
@@ -240,7 +247,7 @@ async function consultarVentanillaSocialDNP(tipoDoc, numDoc) {
   const nonce = nonceMatch ? nonceMatch[1] : null;
 
   if (!nonce) {
-    throw new Error('No se pudo obtener el token de verificación (X-Rui-Nonce) de la Ventanilla Social.');
+    throw new Error(`No se pudo obtener el token de verificación (X-Rui-Nonce) de la Ventanilla Social (longitud HTML: ${html.length}).`);
   }
 
   const postHeaders = {
@@ -256,20 +263,33 @@ async function consultarVentanillaSocialDNP(tipoDoc, numDoc) {
 
   const body = `pNumDoc=${encodeURIComponent(numLimpio)}&pTipDoc=${encodeURIComponent(tipDocNum)}`;
 
+  const postDnpJson = async (endpoint) => {
+    const r = await fetch(`${VENTANILLA_SOCIAL_BASE}${endpoint}`, {
+      method: 'POST',
+      signal: AbortSignal.timeout(15000),
+      headers: postHeaders,
+      body
+    });
+    if (!r.ok) {
+      throw new Error(`DNP ${endpoint} respondió HTTP ${r.status}`);
+    }
+    const text = await r.text();
+    try {
+      return JSON.parse(text);
+    } catch (e) {
+      throw new Error(`DNP ${endpoint} devolvió respuesta no JSON`);
+    }
+  };
+
   // Consultar en paralelo tanto Sisbén IV como RUI en el portal oficial
   const [dataSisben, dataRui] = await Promise.all([
-    fetch(`${VENTANILLA_SOCIAL_BASE}Home/ConsultarGrupoSisben`, {
-      method: 'POST',
-      headers: postHeaders,
-      body
-    }).then(r => r.json()).catch(err => ({ ok: false, error: err.message })),
-
-    fetch(`${VENTANILLA_SOCIAL_BASE}Home/ObtenerDatosRUI`, {
-      method: 'POST',
-      headers: postHeaders,
-      body
-    }).then(r => r.json()).catch(err => ({ ok: false, error: err.message }))
+    postDnpJson('Home/ConsultarGrupoSisben').catch(err => ({ ok: false, fetchError: err.message })),
+    postDnpJson('Home/ObtenerDatosRUI').catch(err => ({ ok: false, fetchError: err.message }))
   ]);
+
+  if (dataSisben.fetchError && dataRui.fetchError) {
+    throw new Error(dataSisben.fetchError);
+  }
 
   return { dataSisben, dataRui };
 }

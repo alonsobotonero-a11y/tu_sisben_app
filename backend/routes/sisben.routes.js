@@ -93,11 +93,43 @@ router.get('/consulta', async (req, res) => {
     });
   } catch (error) {
     console.error('Error al consultar Ventanilla Social DNP:', error);
+    const detalle = error.cause ? `${error.message} (${error.cause.code || error.cause.message})` : error.message;
     res.status(502).json({
       ok: false,
       error: 'Error al conectar con la Ventanilla Social del DNP.',
-      detalle: error.message,
+      detalle,
       endpointOficial: VENTANILLA_SOCIAL_BASE
+    });
+  }
+});
+
+/**
+ * Diagnóstico de conectividad del servidor hacia el DNP
+ * Endpoint: GET /api/sisben/diagnostico
+ */
+router.get('/diagnostico', async (req, res) => {
+  try {
+    const r = await fetch(VENTANILLA_SOCIAL_BASE, {
+      signal: AbortSignal.timeout(10000),
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+      }
+    });
+    const html = await r.text();
+    const hasNonce = /_ruiPubNonce\s*=\s*'([^']+)'/.test(html);
+    res.json({
+      ok: r.ok && hasNonce,
+      status: r.status,
+      hasNonce,
+      htmlLength: html.length,
+      nodeVersion: process.version
+    });
+  } catch (err) {
+    res.status(502).json({
+      ok: false,
+      error: err.message,
+      cause: err.cause?.code || err.cause?.message || null,
+      nodeVersion: process.version
     });
   }
 });

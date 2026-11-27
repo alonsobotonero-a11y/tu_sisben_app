@@ -30,7 +30,8 @@ export async function httpClient(endpoint, options = {}) {
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-      throw new Error(data.error || data.mensaje || `Error en la solicitud: ${response.status}`);
+      const baseMsg = data.error || data.mensaje || `Error en la solicitud: ${response.status}`;
+      throw new Error(data.detalle ? `${baseMsg} (${data.detalle})` : baseMsg);
     }
 
     return data;
