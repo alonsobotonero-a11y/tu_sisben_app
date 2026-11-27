@@ -5,6 +5,13 @@
 
 const VENTANILLA_SOCIAL_BASE = process.env.VENTANILLA_SOCIAL_URL || 'https://ventanillasocial.dnp.gov.co/';
 
+function getBridgeConfig() {
+  return {
+    bridgeUrl: (process.env.DNP_BRIDGE_URL || '').trim().replace(/\/$/, ''),
+    bridgeToken: (process.env.DNP_BRIDGE_TOKEN || '').trim()
+  };
+}
+
 // Mapeo oficial de tipos de documento a códigos numéricos de Ventanilla Social DNP
 const CODIGOS_TIPO_DOCUMENTO = {
   'RC': '1',       // Registro Civil
@@ -206,16 +213,53 @@ function calcularBeneficios(grupo, subgrupo) {
 }
 
 /**
- * Realiza la llamada HTTP oficial a la Ventanilla Social DNP
- * - Obtiene sesión y token de verificación _ruiPubNonce
- * - Consulta /Home/ConsultarGrupoSisben y /Home/ObtenerDatosRUI
+ * Reenvía la consulta a un servidor puente ubicado en Colombia (evita geo-bloqueo en nubes de EE. UU.)
  */
-async function consultarVentanillaSocialDNP(tipoDoc, numDoc) {
+async function consultarPorPuenteColombia(tipoDoc, numLimpio, bridgeUrl, bridgeToken) {
+  const endpoint = `${bridgeUrl}/api/bridge/dnp?tipoDocumento=${encodeURIComponent(tipoDoc)}&numeroDocumento=${encodeURIComponent(numLimpio)}`;
+  const headers = { Accept: 'application/json' };
+  if (bridgeToken) {
+    headers['X-Bridge-Token'] = bridgeToken;
+  }
+
+  let res;
+  try {
+    res = await fetch(endpoint, {
+      signal: AbortSignal.timeout(20000),
+      headers
+    });
+  } catch (err) {
+    const causeDetail = err.cause?.code || err.cause?.message || err.message;
+    throw new Error(`No fue posible conectar con el puente en Colombia: ${causeDetail}`);
+  }
+
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok || !payload.ok) {
+    throw new Error(payload.error || payload.detalle || `El puente en Colombia respondió HTTP ${res.status}`);
+  }
+
+  return {
+    dataSisben: payload.dataSisben,
+    dataRui: payload.dataRui
+  };
+}
+
+/**
+ * Realiza la llamada HTTP oficial a la Ventanilla Social DNP
+ * - Si DNP_BRIDGE_URL está definido (y direct=false), delega la consulta al puente en Colombia
+ * - En modo directo, obtiene sesión + _ruiPubNonce y consulta Sisbén IV y RUI
+ */
+async function consultarVentanillaSocialDNP(tipoDoc, numDoc, { direct = false } = {}) {
   const tipDocNum = CODIGOS_TIPO_DOCUMENTO[tipoDoc.toUpperCase()] || tipoDoc;
   const numLimpio = numDoc.toString().trim().replace(/\D/g, '');
 
   if (!numLimpio) {
     throw new Error('Número de documento inválido.');
+  }
+
+  const { bridgeUrl, bridgeToken } = getBridgeConfig();
+  if (!direct && bridgeUrl) {
+    return consultarPorPuenteColombia(tipoDoc, numLimpio, bridgeUrl, bridgeToken);
   }
 
   // 1. Obtener página base para extraer cookies de sesión y el nonce dinámico
@@ -490,8 +534,10 @@ function obtenerCatalogoGrupos() {
 
 module.exports = {
   consultarSisben,
+  consultarVentanillaSocialDNP,
   calcularBeneficios,
   obtenerCatalogoGrupos,
+  getBridgeConfig,
   VENTANILLA_SOCIAL_BASE,
   PROGRAMAS_SOCIALES
 };

@@ -5,6 +5,7 @@
   "main": "backend/src/index.js",
   "scripts": {
     "start": "node backend/src/index.js",
+    "start:bridge": "node backend/bridge.js",
     "build": "npm --prefix backend install --include=dev && npm --prefix frontend install --include=dev && npm --prefix frontend run build",
     "dev": "node backend/src/index.js"
   },

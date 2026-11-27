@@ -14,3 +14,7 @@ services:
         value: https://ventanillasocial.dnp.gov.co/
       - key: JWT_SECRET
         generateValue: true
+      - key: DNP_BRIDGE_URL
+        sync: false
+      - key: DNP_BRIDGE_TOKEN
+        sync: false

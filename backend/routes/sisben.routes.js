@@ -4,6 +4,7 @@ const jwt = require('jsonwebtoken');
 const {
   consultarSisben,
   obtenerCatalogoGrupos,
+  getBridgeConfig,
   PROGRAMAS_SOCIALES,
   VENTANILLA_SOCIAL_BASE
 } = require('../services/sisben.service');
@@ -98,16 +99,43 @@ router.get('/consulta', async (req, res) => {
       ok: false,
       error: 'Error al conectar con la Ventanilla Social del DNP.',
       detalle,
+      usandoPuente: Boolean(getBridgeConfig().bridgeUrl),
       endpointOficial: VENTANILLA_SOCIAL_BASE
     });
   }
 });
 
 /**
- * Diagnóstico de conectividad del servidor hacia el DNP
+ * Diagnóstico de conectividad del servidor hacia el DNP o el puente en Colombia
  * Endpoint: GET /api/sisben/diagnostico
  */
 router.get('/diagnostico', async (req, res) => {
+  const { bridgeUrl, bridgeToken } = getBridgeConfig();
+
+  if (bridgeUrl) {
+    try {
+      const headers = bridgeToken ? { 'X-Bridge-Token': bridgeToken } : {};
+      const r = await fetch(`${bridgeUrl}/health?checkDnp=1`, {
+        signal: AbortSignal.timeout(12000),
+        headers
+      });
+      const data = await r.json().catch(() => ({}));
+      return res.status(r.ok ? 200 : 502).json({
+        modo: 'puente-colombia',
+        bridgeUrl,
+        ...data
+      });
+    } catch (err) {
+      return res.status(502).json({
+        modo: 'puente-colombia',
+        bridgeUrl,
+        ok: false,
+        error: err.message,
+        cause: err.cause?.code || err.cause?.message || null
+      });
+    }
+  }
+
   try {
     const r = await fetch(VENTANILLA_SOCIAL_BASE, {
       signal: AbortSignal.timeout(10000),
@@ -118,6 +146,7 @@ router.get('/diagnostico', async (req, res) => {
     const html = await r.text();
     const hasNonce = /_ruiPubNonce\s*=\s*'([^']+)'/.test(html);
     res.json({
+      modo: 'directo',
       ok: r.ok && hasNonce,
       status: r.status,
       hasNonce,
@@ -126,6 +155,7 @@ router.get('/diagnostico', async (req, res) => {
     });
   } catch (err) {
     res.status(502).json({
+      modo: 'directo',
       ok: false,
       error: err.message,
       cause: err.cause?.code || err.cause?.message || null,

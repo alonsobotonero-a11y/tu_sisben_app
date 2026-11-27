@@ -48,7 +48,10 @@ La aplicación se conecta directamente a los servidores del Departamento Naciona
    - Frontend disponible en `http://localhost:3000`
 2. **O abre directamente:**
    - [`index.html`](./index.html) en tu navegador (requiere backend activo en el puerto `5001`).
-3. **Despliegue en la Nube (Render / Docker):**
-   - Build Command: `npm run build`
-   - Start Command: `npm start`
-   - Requiere Node.js `>= 22.13.0` (configurado automáticamente en [`render.yaml`](./render.yaml) y [`Dockerfile`](./Dockerfile)).
+3. **Despliegue en la Nube (VPS en Colombia o Render + Puente Colombia):**
+   - **VPS / Servidor en Colombia (24/7 directo):**
+     - Build Command: `npm run build`
+     - Start Command: `npm start`
+     - O con Docker usando [`Dockerfile`](./Dockerfile) (Node `22`).
+   - **Render.com (EE.UU.) + Puente en Colombia:**
+     - Como el portal `ventanillasocial.dnp.gov.co` descarta conexiones desde centros de datos extranjeros, puedes ejecutar el puente ligero en cualquier servidor/VPS en Colombia con `npm run start:bridge` (puerto `5050` por defecto, protegido con `DNP_BRIDGE_TOKEN`) y configurar `DNP_BRIDGE_URL` + `DNP_BRIDGE_TOKEN` en Render (ver [`render.yaml`](./render.yaml) y [`backend/.env.example`](./backend/.env.example)).
