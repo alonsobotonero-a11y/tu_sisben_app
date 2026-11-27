@@ -1,0 +1,25 @@
+{
+  "name": "sisben-app",
+  "version": "2.0.0",
+  "description": "Sistema de Consulta Sisbén IV & Ventanilla Social DNP",
+  "main": "backend/src/index.js",
+  "scripts": {
+    "start": "node backend/src/index.js",
+    "build": "npm --prefix backend install && npm --prefix frontend install && npm --prefix frontend run build",
+    "dev": "node backend/src/index.js"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "keywords": [
+    "sisben",
+    "ventanilla-social",
+    "colombia",
+    "dnp",
+    "react",
+    "nodejs",
+    "sqlite"
+  ],
+  "author": "",
+  "license": "ISC"
+}

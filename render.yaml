@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: sisben-app
+    env: node
+    plan: free
+    buildCommand: npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: 22.14.0
+      - key: NODE_ENV
+        value: production
+      - key: VENTANILLA_SOCIAL_URL
+        value: https://ventanillasocial.dnp.gov.co/
+      - key: JWT_SECRET
+        generateValue: true

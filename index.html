@@ -1,0 +1,1659 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>Sisbén IV &amp; Ventanilla Social — Colombia tiene un plan | DNP</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🇨🇴</text></svg>" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- React & ReactDOM -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <!-- Babel Standalone para JSX -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fadeIn {
+      animation: fadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .animate-slideUp {
+      animation: slideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    /* Ocultar barra de scroll en contenedores horizontales móviles manteniendo desplazamiento táctil */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @media print {
+      header, footer, button, .no-print {
+        display: none !important;
+      }
+      body {
+        background: white !important;
+        color: black !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased font-sans overflow-x-hidden">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    const VENTANILLA_SOCIAL_ENDPOINT = 'https://ventanillasocial.dnp.gov.co/';
+    const BACKEND_API_URL = 'http://localhost:5001/api';
+
+    const PLANES_CONFIG = {
+      GRATIS: {
+        id: 'GRATIS',
+        nombre: 'Plan Gratis',
+        subtitulo: 'Para consultas ocasionales de clasificación',
+        precio: '$0 COP',
+        badge: 'Básico',
+        consultas: '5 consultas cada 3 meses',
+        caracteristicas: [
+          '5 consultas oficiales cada 3 meses (90 días)',
+          'Clasificación oficial Sisbén IV y RUI en vivo',
+          'Listado general de subsidios asignados a tu grupo',
+          'Acceso al portal oficial de Ventanilla Social',
+          'Historial de tus consultas en la plataforma'
+        ],
+        noIncluye: [
+          'Consultas ilimitadas',
+          'Instrucciones paso a paso para postularte a los subsidios',
+          'Formatos y modelos de solicitud oficiales',
+          'Acompañamiento prioritario'
+        ]
+      },
+      GOLD: {
+        id: 'GOLD',
+        nombre: 'Plan Gold',
+        subtitulo: 'Acompañamiento integral para acceder a tus beneficios',
+        precio: '$19.900 COP',
+        badge: '★ PLAN VIP RECOMENDADO',
+        consultas: 'Consultas 100% Ilimitadas',
+        caracteristicas: [
+          'Consultas ILIMITADAS sin topes ni restricciones',
+          'Acompañamiento e instrucciones paso a paso para postularte',
+          'Guías detalladas para Renta Ciudadana, Mi Casa Ya, IVA, Renta Joven, etc.',
+          'Formatos, cartas y requisitos de solicitud oficiales',
+          'Alertas de aperturas de convocatorias y ciclos de pago',
+          'Asistencia para trámites de reclasificación en Sisbén',
+          'Soporte prioritario continuo'
+        ]
+      }
+    };
+
+    const GRUPOS_INFO = {
+      A: {
+        nombre: 'Grupo A: Pobreza Extrema',
+        subtitulo: 'Población con menor capacidad de generación de ingresos',
+        rango: 'A1 a A5',
+        colorPrincipal: '#DC2626',
+        gradiente: 'from-rose-600 to-red-700',
+        descripcion: 'Hogares en situación de pobreza extrema clasificados del subgrupo A1 al A5. Tienen la más alta prioridad en transferencias monetarias y subsidios integrales del Estado.',
+      },
+      B: {
+        nombre: 'Grupo B: Pobreza Moderada',
+        subtitulo: 'Población con mayor capacidad que el Grupo A, pero aún vulnerable',
+        rango: 'B1 a B7',
+        colorPrincipal: '#EA580C',
+        gradiente: 'from-orange-600 to-amber-600',
+        descripcion: 'Hogares en condición de pobreza moderada clasificados del B1 al B7. Priorizados en Colombia sin Hambre, Mi Casa Ya, Renta Joven y compensación del IVA.',
+      },
+      C: {
+        nombre: 'Grupo C: Población Vulnerable',
+        subtitulo: 'Hogares en riesgo de caer en pobreza ante contingencias económicas',
+        rango: 'C1 a C18',
+        colorPrincipal: '#D97706',
+        gradiente: 'from-amber-600 to-yellow-600',
+        descripcion: 'Hogares vulnerables clasificados del C1 al C18. Elegibles para Matrícula Cero, subsidios de vivienda VIS de 20 SMMLV, créditos ICETEX y mejoramiento de vivienda.',
+      },
+      D: {
+        nombre: 'Grupo D: No Pobre / No Vulnerable',
+        subtitulo: 'Población sin condiciones de pobreza o vulnerabilidad económica inmediata',
+        rango: 'D1 a D21',
+        colorPrincipal: '#2563EB',
+        gradiente: 'from-blue-600 to-indigo-600',
+        descripcion: 'Población no pobre ni vulnerable (D1 al D21). Tienen acceso a la oferta abierta del Estado: cursos técnicos SENA, Fondo Emprender, créditos universitarios y régimen contributivo.',
+      }
+    };
+
+    const LISTA_PROGRAMAS = [
+      {
+        id: 'renta-cuidado',
+        nombre: 'Renta Ciudadana - Valoración del Cuidado',
+        entidad: 'Prosperidad Social (DPS)',
+        categoria: 'Transferencias',
+        monto: 'Hasta $500.000 COP cada 45 días',
+        frecuencia: 'Bimestral / Cada 45 días',
+        grupos: ['A'],
+        subgrupos: ['A1', 'A2', 'A3', 'A4', 'A5'],
+        prioridad: 'Máxima',
+        resumen: 'Garantiza un ingreso digno a madres cabeza de hogar con niños en primera infancia (< 6 años) y personas con discapacidad permanente que requieran cuidador.',
+        requisitos: 'Estar en Grupo A1 a A5 del Sisbén IV, con jefatura monoparental e hijos menores de 6 años.',
+        enlaceOficial: VENTANILLA_SOCIAL_ENDPOINT,
+        guiaPostulacionGold: {
+          titulo: 'Ruta Paso a Paso: Renta Ciudadana - Valoración del Cuidado',
+          pasos: [
+            { numero: 1, titulo: 'Validación de Clasificación Sisbén IV', detalle: 'Asegúrate de que tu ficha esté registrada entre los grupos A1 y A5 y que los menores de 6 años aparezcan formalmente como tus hijos o bajo tu custodia legal en la ficha del Sisbén.' },
+            { numero: 2, titulo: 'Firma Virtual del Acta de Compromiso', detalle: 'Ingresa a rentaciudadana.prosperidadsocial.gov.co con tu número de cédula y fecha de expedición. Firma electrónicamente el Acta de Compromiso obligatoria del DPS.' },
+            { numero: 3, titulo: 'Bancarización y Selección del Método de Pago', detalle: 'Activa una cuenta de ahorros en el Banco Agrario o descarga la billetera digital BICO / Movii asociada a tu celular para recibir abonos directos sin filas.' },
+            { numero: 4, titulo: 'Cumplimiento de Corresponsabilidades en Salud', detalle: 'Lleva a tus hijos menores de 6 años a sus controles de crecimiento y desarrollo en la IPS asignada. El DPS cruza bases de datos con el Ministerio de Salud para autorizar cada ciclo de pago.' },
+            { numero: 5, titulo: 'Cobro de la Transferencia', detalle: 'Cada 45 días recibirás la notificación SMS. Puedes retirar sin costo en cajeros Servibanca / Banco Agrario o en corresponsales aliados (SuperGIROS / SuRED / Efecty).' }
+          ],
+          documentosRequeridos: [
+            'Cédula de ciudadanía física original del titular',
+            'Registro civil de nacimiento de cada menor de 6 años',
+            'Carné de vacunas y certificación de controles de crecimiento al día',
+            'Certificado médico de discapacidad (si aplica línea de cuidado especial)'
+          ],
+          lineaAtencion: 'Línea gratuita nacional DPS: 01-8000-951100 • WhatsApp oficial: 318 806 7329'
+        }
+      },
+      {
+        id: 'renta-hambre',
+        nombre: 'Renta Ciudadana - Colombia sin Hambre',
+        entidad: 'Prosperidad Social (DPS)',
+        categoria: 'Transferencias',
+        monto: 'Hasta $500.000 COP por ciclo',
+        frecuencia: 'Periódico según DPS',
+        grupos: ['A', 'B'],
+        subgrupos: ['A1', 'A2', 'A3', 'A4', 'A5', 'B1', 'B2', 'B3', 'B4'],
+        prioridad: 'Alta',
+        resumen: 'Línea de intervención orientada a garantizar seguridad alimentaria en hogares con menores de 18 años.',
+        requisitos: 'Clasificación Sisbén Grupo A o Grupo B (B1-B4) con presencia de niños, niñas y adolescentes en el hogar.',
+        enlaceOficial: VENTANILLA_SOCIAL_ENDPOINT,
+        guiaPostulacionGold: {
+          titulo: 'Ruta Paso a Paso: Colombia sin Hambre',
+          pasos: [
+            { numero: 1, titulo: 'Cruce de Hogar con Menores de Edad', detalle: 'Verifica que todos los menores entre 6 y 17 años estén matriculados en una institución educativa formal y registrados en el SIMAT.' },
+            { numero: 2, titulo: 'Firma de Acta de Corresponsabilidad', detalle: 'Ingresa al portal del DPS para formalizar la vinculación familiar al programa y firmar los compromisos de permanencia escolar.' },
+            { numero: 3, titulo: 'Modalidad de Giro o Abono a Cuenta', detalle: 'Verifica en el portal del Banco Agrario si te fue asignado abono en cuenta bancaria o giro en corresponsal bancario.' }
+          ],
+          documentosRequeridos: [
+            'Documentos de identidad de todos los integrantes del hogar',
+            'Certificados de matrícula escolar vigentes'
+          ],
+          lineaAtencion: 'DPS Nacional: 01-8000-951100'
+        }
+      },
+      {
+        id: 'devolucion-iva',
+        nombre: 'Compensación del IVA (Devolución del IVA)',
+        entidad: 'Prosperidad Social (DPS)',
+        categoria: 'Transferencias',
+        monto: '$100.000 COP por ciclo',
+        frecuencia: 'Bimestral',
+        grupos: ['A', 'B'],
+        subgrupos: ['A1', 'A2', 'A3', 'A4', 'A5', 'B1', 'B2', 'B3', 'B4'],
+        prioridad: 'Alta',
+        resumen: 'Alivia el impacto del impuesto a las ventas en los bienes y servicios de primera necesidad para familias de menores recursos.',
+        requisitos: 'Pertenecer al Grupo A o B (subgrupos 1 a 4). Sin duplicidad con otras transferencias no compatibles.',
+        enlaceOficial: VENTANILLA_SOCIAL_ENDPOINT,
+        guiaPostulacionGold: {
+          titulo: 'Ruta Paso a Paso: Devolución del IVA',
+          pasos: [
+            { numero: 1, titulo: 'Consulta de Programación de Giros', detalle: 'Ingresa a devolucioniva.prosperidadsocial.gov.co con tu número de cédula para consultar si estás activo en el ciclo vigente.' },
+            { numero: 2, titulo: 'Reclamación del Giro', detalle: 'Preséntate con tu documento original en los puntos de pago autorizados (SuperGIROS, SuRED, Efecty o Banco Agrario).' },
+            { numero: 3, titulo: 'Reporte de Novedades', detalle: 'Si cambiaste de municipio o teléfono, tramita la actualización de datos ante el enlace municipal de Prosperidad Social.' }
+          ],
+          documentosRequeridos: [
+            'Cédula de ciudadanía física original vigente'
+          ],
+          lineaAtencion: 'DPS Nacional: 01-8000-951100'
+        }
+      },
+      {
+        id: 'colombia-mayor',
+        nombre: 'Programa Colombia Mayor',
+        entidad: 'Prosperidad Social & MinTrabajo',
+        categoria: 'Adulto Mayor',
+        monto: '$80.000 a $225.000 COP mensuales',
+        frecuencia: 'Mensual',
+        grupos: ['A', 'B', 'C'],
+        subgrupos: ['A1', 'A2', 'A3', 'A4', 'A5', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'C1'],
+        prioridad: 'Alta',
+        resumen: 'Protección económica y social a adultos mayores en desamparo o pobreza que no cuentan con pensión ni ingresos fijos.',
+        requisitos: 'Ser colombiano, tener mínimo 54 años (mujeres) o 59 años (hombres), y Sisbén hasta C1.',
+        enlaceOficial: VENTANILLA_SOCIAL_ENDPOINT,
+        guiaPostulacionGold: {
+          titulo: 'Ruta Paso a Paso: Colombia Mayor',
+          pasos: [
+            { numero: 1, titulo: 'Inscripción en la Alcaldía Municipal', detalle: 'Acude a la Oficina del Adulto Mayor de tu alcaldía municipal con fotocopia de la cédula ampliada al 150%.' },
+            { numero: 2, titulo: 'Asignación de Puntaje de Priorización', detalle: 'El sistema calcula el puntaje según edad, condición de salud, personas a cargo y grupo del Sisbén.' },
+            { numero: 3, titulo: 'Ingreso a Lista de Espera y Notificación', detalle: 'A medida que se liberan cupos por fallecimiento o traslado, el adulto mayor pasa al estado Activo para cobro.' }
+          ],
+          documentosRequeridos: [
+            'Fotocopia de la cédula al 150%',
+            'Certificado de Sisbén IV impreso',
+            'Certificado médico de discapacidad o patología de alto costo (si aplica)'
+          ],
+          lineaAtencion: 'Oficinas del Adulto Mayor en las 1.103 alcaldías del país'
+        }
+      },
+      {
+        id: 'renta-joven',
+        nombre: 'Renta Joven',
+        entidad: 'Prosperidad Social (DPS)',
+        categoria: 'Educación',
+        monto: '$200.000 a $400.000 COP por ciclo académico',
+        frecuencia: 'Por periodo académico',
+        grupos: ['A', 'B', 'C'],
+        subgrupos: ['A1', 'A2', 'A3', 'A4', 'A5', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'C1'],
+        prioridad: 'Media-Alta',
+        resumen: 'Incentivo monetario para jóvenes entre 14 y 28 años que cursan estudios técnicos, tecnológicos o universitarios en SENA o Universidades Públicas.',
+        requisitos: 'Edad entre 14 y 28 años, bachiller, clasificado en Sisbén A, B o C1 y matrícula activa en IES/SENA.',
+        enlaceOficial: VENTANILLA_SOCIAL_ENDPOINT,
+        guiaPostulacionGold: {
+          titulo: 'Ruta Paso a Paso: Renta Joven',
+          pasos: [
+            { numero: 1, titulo: 'Pre-registro en Portal del Joven', detalle: 'Regístrate durante las convocatorias anuales en rentajoven.prosperidadsocial.gov.co validando tu documento y datos de contacto.' },
+            { numero: 2, titulo: 'Cruce con IES o SENA', detalle: 'Tu universidad o centro de formación SENA reporta la matrícula activa directamente al DPS sin intermediarios.' },
+            { numero: 3, titulo: 'Apertura de Cuenta Digital', detalle: 'Descarga la app DaviPlata o Bancolombia a la Mano para recibir los giros de incentivo semestrales.' }
+          ],
+          documentosRequeridos: [
+            'Documento de identidad vigente',
+            'Diploma o acta de grado de bachiller',
+            'Certificado de matrícula expedido por la IES'
+          ],
+          lineaAtencion: 'Línea DPS: 01-8000-951100'
+        }
+      },
+      {
+        id: 'matricula-cero',
+        nombre: 'Política de Gratuidad en Educación Superior (Puedo Estudiar)',
+        entidad: 'Ministerio de Educación Nacional',
+        categoria: 'Educación',
+        monto: '100% Cubrimiento de Matrícula',
+        frecuencia: 'Semestral permanente',
+        grupos: ['A', 'B', 'C'],
+        subgrupos: ['A1', 'A2', 'A3', 'A4', 'A5', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9', 'C10', 'C11', 'C12', 'C13', 'C14', 'C15', 'C16', 'C17', 'C18'],
+        prioridad: 'Elegible Universal',
+        resumen: 'Financiación del 100% de la matrícula académica de pregrado en las 64 Instituciones de Educación Superior públicas del país.',
+        requisitos: 'Estar matriculado en un pregrado de IES pública y pertenecer a los grupos A, B o C del Sisbén IV.',
+        enlaceOficial: VENTANILLA_SOCIAL_ENDPOINT,
+        guiaPostulacionGold: {
+          titulo: 'Ruta Paso a Paso: Política de Gratuidad Puedo Estudiar',
+          pasos: [
+            { numero: 1, titulo: 'Admisión en Universidad Pública', detalle: 'Inscríbete y aprueba el proceso de admisión en cualquiera de las 64 Instituciones de Educación Superior públicas de Colombia.' },
+            { numero: 2, titulo: 'Presentación de la Ficha Sisbén', detalle: 'Al momento de liquidar la matrícula, presenta tu certificado de Sisbén IV (Grupos A, B o C).' },
+            { numero: 3, titulo: 'Exención Inmediata', detalle: 'La IES aplica el descuento del 100% en la orden de matrícula de manera automática sin cobro de intermediarios.' }
+          ],
+          documentosRequeridos: [
+            'Documento de identidad',
+            'Certificado oficial de Sisbén IV'
+          ],
+          lineaAtencion: 'Ministerio de Educación: 01-8000-910122'
+        }
+      },
+      {
+        id: 'mi-casa-ya',
+        nombre: 'Mi Casa Ya (Subsidio Cuota Inicial + Cobertura de Tasa)',
+        entidad: 'Ministerio de Vivienda',
+        categoria: 'Vivienda',
+        monto: 'Hasta 30 SMMLV ($39.000.000+) + Cobertura de tasa',
+        frecuencia: 'Pago único a escrituración',
+        grupos: ['A', 'B', 'C'],
+        subgrupos: ['A1', 'A2', 'A3', 'A4', 'A5', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8'],
+        prioridad: 'Alta',
+        resumen: 'Facilita la compra de vivienda de interés social (VIS) o prioritaria (VIP) nueva en zona urbana o rural mediante subsidio a la cuota inicial.',
+        requisitos: 'Grupo A1-B7 reciben 30 SMMLV; C1-C8 reciben 20 SMMLV. No ser propietario de vivienda y contar con crédito aprobado.',
+        enlaceOficial: VENTANILLA_SOCIAL_ENDPOINT,
+        guiaPostulacionGold: {
+          titulo: 'Ruta Paso a Paso: Subsidio Mi Casa Ya',
+          pasos: [
+            { numero: 1, titulo: 'Elección de Proyecto VIS o VIP', detalle: 'Visita proyectos de vivienda de interés social que cuenten con fecha prevista de entrega.' },
+            { numero: 2, titulo: 'Solicitud de Crédito Hipotecario', detalle: 'Acude a una entidad financiera o Fondo Nacional del Ahorro y solicita el crédito hipotecario o leasing habitacional indicando que postulas a Mi Casa Ya.' },
+            { numero: 3, titulo: 'Postulación en Plataforma MinVivienda', detalle: 'La entidad financiera o caja de compensación postula directamente tu cédula a la plataforma de Fonvivienda.' },
+            { numero: 4, titulo: 'Asignación y Desembolso', detalle: 'Al momento de la escrituración, MinVivienda gira el subsidio a la constructora.' }
+          ],
+          documentosRequeridos: [
+            'Carta de aprobación de crédito hipotecario',
+            'Certificado de Sisbén IV vigente (A1 a C8)',
+            'Certificado de no poseer vivienda en Colombia (cruce automático SNR)'
+          ],
+          lineaAtencion: 'Ministerio de Vivienda: 01-8000-413664'
+        }
+      },
+      {
+        id: 'salud-subsidiada',
+        nombre: 'Régimen Subsidiado en Salud (ADRES)',
+        entidad: 'Ministerio de Salud / ADRES',
+        categoria: 'Salud',
+        monto: '100% Cobertura integral de salud sin copagos',
+        frecuencia: 'Permanente',
+        grupos: ['A', 'B', 'C'],
+        subgrupos: ['A1', 'A2', 'A3', 'A4', 'A5', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'C1', 'C2', 'C3'],
+        prioridad: 'Vital',
+        resumen: 'Garantiza atención médica preventiva, hospitalaria, quirúrgica y medicamentos sin copagos para grupos de pobreza extrema y moderada.',
+        requisitos: 'No contar con capacidad de pago o vinculación laboral contributiva. Clasificación Sisbén A, B o C temprano.',
+        enlaceOficial: VENTANILLA_SOCIAL_ENDPOINT,
+        guiaPostulacionGold: {
+          titulo: 'Ruta Paso a Paso: Afiliación al Régimen Subsidiado',
+          pasos: [
+            { numero: 1, titulo: 'Elección de EPS Subsidiada', detalle: 'Escoge la EPS de tu preferencia autorizada en tu municipio (ej. Nueva EPS, Famisanar, Savia Salud, Mutual Ser).' },
+            { numero: 2, titulo: 'Radicación de Formulario Único de Afiliación', detalle: 'Diligencia el formulario de afiliación en la oficina de la EPS o a través del Sistema de Afiliación Transaccional (SAT).' },
+            { numero: 3, titulo: 'Activación Inmediata', detalle: 'Tienes cobertura de urgencias desde el primer día y acceso al Plan de Beneficios en Salud integral.' }
+          ],
+          documentosRequeridos: [
+            'Fotocopia del documento de identidad de todo el grupo familiar',
+            'Certificado de Sisbén IV'
+          ],
+          lineaAtencion: 'Línea Minsalud: 01-8000-955590'
+        }
+      },
+      {
+        id: 'libreta-militar',
+        nombre: 'Exención de Cuota de Compensación Militar',
+        entidad: 'Ejército Nacional de Colombia',
+        categoria: 'Trámites',
+        monto: '100% Exoneración arancelaria',
+        frecuencia: 'Única vez',
+        grupos: ['A', 'B'],
+        subgrupos: ['A1', 'A2', 'A3', 'A4', 'A5', 'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7'],
+        prioridad: 'Derecho Legal',
+        resumen: 'Exonera del pago de la cuota de compensación militar a los jóvenes clasificados en situación de pobreza.',
+        requisitos: 'Varones mayores de 18 años clasificados en Grupo A o Grupo B del Sisbén IV.',
+        enlaceOficial: VENTANILLA_SOCIAL_ENDPOINT,
+        guiaPostulacionGold: {
+          titulo: 'Ruta Paso a Paso: Exención Militar',
+          pasos: [
+            { numero: 1, titulo: 'Registro en www.libretamilitar.mil.co', detalle: 'Inicia el trámite de definición de situación militar en la plataforma de reclutamiento.' },
+            { numero: 2, titulo: 'Cargue de Ficha Sisbén', detalle: 'Adjunta el certificado de Sisbén A o B para aplicar la exoneración de ley.' },
+            { numero: 3, titulo: 'Expedición de Tarjeta Digital', detalle: 'El distrito militar emite la constancia digital sin cobro de la cuota de compensación.' }
+          ],
+          documentosRequeridos: ['Cédula de ciudadanía', 'Certificado Sisbén A o B'],
+          lineaAtencion: 'Línea Comando de Reclutamiento: (601) 336 2211'
+        }
+      },
+      {
+        id: 'sena-fondo-emprender',
+        nombre: 'SENA Formación Titulada & Fondo Emprender',
+        entidad: 'Servicio Nacional de Aprendizaje (SENA)',
+        categoria: 'Educación y Empleo',
+        monto: 'Hasta $90.000.000 COP condonables para emprendimientos',
+        frecuencia: 'Convocatorias abiertas',
+        grupos: ['A', 'B', 'C', 'D'],
+        subgrupos: null,
+        prioridad: 'Abierto a todos',
+        resumen: 'Capacitación profesional tecnológica gratuita y acceso a capital semilla para planes de negocio formulados con asesoría SENA.',
+        requisitos: 'Ser colombiano o extranjero con estatus migratorio regular. Acceso general con puntos adicionales por Sisbén A/B.',
+        enlaceOficial: VENTANILLA_SOCIAL_ENDPOINT,
+        guiaPostulacionGold: {
+          titulo: 'Ruta Paso a Paso: Fondo Emprender SENA',
+          pasos: [
+            { numero: 1, titulo: 'Inscripción en Centro de Desarrollo Empresarial', detalle: 'Acude al CDE SENA más cercano para recibir formulación gratuita del plan de negocio con gestor asignado.' },
+            { numero: 2, titulo: 'Postulación a Convocatoria Nacional', detalle: 'Radica el plan de negocio y presupuesto financiero en la plataforma del Fondo Emprender.' },
+            { numero: 3, titulo: 'Desembolso y Condonación', detalle: 'Si cumples los indicadores de empleo y ventas en 12 meses, el 100% del capital recibido es condonable.' }
+          ],
+          documentosRequeridos: ['Documento de identidad', 'Certificado académico de formación SENA o técnico/universitario'],
+          lineaAtencion: 'Línea Gratuita SENA: 01-8000-910270'
+        }
+      }
+    ];
+
+    function obtenerBeneficios(grupo, subgrupo) {
+      const g = (grupo || 'D').toUpperCase();
+      const sub = (subgrupo || `${g}1`).toUpperCase();
+      return LISTA_PROGRAMAS.filter(programa => {
+        if (programa.grupos.includes(g)) {
+          if (!programa.subgrupos || programa.subgrupos.includes(sub)) {
+            return true;
+          }
+        }
+        return false;
+      }).map(p => {
+        let estado = 'Elegible';
+        if (g === 'A') {
+          estado = p.categoria === 'Transferencias' ? 'Priorizado / Activo' : 'Elegible Directo';
+        } else if (g === 'B') {
+          estado = 'Elegible Focalizado';
+        } else if (g === 'C') {
+          estado = 'Elegible por Convocatoria';
+        } else {
+          estado = 'Oferta General';
+        }
+        return { ...p, estadoCalculado: estado };
+      });
+    }
+
+    function App() {
+      // Estado de Usuario & Autenticación Obligatoria
+      const [usuario, setUsuario] = useState(() => {
+        const saved = localStorage.getItem('sisben_user');
+        try { return saved ? JSON.parse(saved) : null; } catch(e) { return null; }
+      });
+
+      // Pestaña de autenticación si no ha ingresado ('login' | 'register')
+      const [tabAuth, setTabAuth] = useState('login');
+      const [authError, setAuthError] = useState(null);
+      const [authExito, setAuthExito] = useState(null);
+      const [authCargando, setAuthCargando] = useState(false);
+
+      // Campos de Auth
+      const [loginUser, setLoginUser] = useState('');
+      const [loginPass, setLoginPass] = useState('');
+      const [regNombre, setRegNombre] = useState('');
+      const [regUser, setRegUser] = useState('');
+      const [regPass, setRegPass] = useState('');
+      const [regConfirmPass, setRegConfirmPass] = useState('');
+      const [regDoc, setRegDoc] = useState('');
+
+      // Formulario de Búsqueda
+      const [tipoDoc, setTipoDoc] = useState('CC');
+      const [numDoc, setNumDoc] = useState('');
+      const [cargando, setCargando] = useState(false);
+      const [resultado, setResultado] = useState(null);
+      const [error, setError] = useState(null);
+      const [categoriaFiltro, setCategoriaFiltro] = useState('Todos');
+      const [grupoExplorador, setGrupoExplorador] = useState('A');
+
+      // Estado de Plan
+      const [planInfo, setPlanInfo] = useState({
+        plan: 'GRATIS',
+        esGold: false,
+        consultasRestantes: 5,
+        maxConsultasTrimestre: 5
+      });
+
+      // Modales
+      const [mostrarModalPlanes, setMostrarModalPlanes] = useState(false);
+      const [cargandoCambioPlan, setCargandoCambioPlan] = useState(false);
+      const [mensajePlan, setMensajePlan] = useState(null);
+      const [programaSeleccionadoGold, setProgramaSeleccionadoGold] = useState(null);
+      const [mostrarHistorial, setMostrarHistorial] = useState(false);
+      const [historialItems, setHistorialItems] = useState([]);
+      const [cargandoHistorial, setCargandoHistorial] = useState(false);
+
+      useEffect(() => {
+        if (usuario) {
+          cargarPlanUsuario();
+        }
+      }, [usuario?.id]);
+
+      const cargarPlanUsuario = async () => {
+        const token = localStorage.getItem('sisben_auth_token');
+        if (!token) return;
+        try {
+          const res = await fetch(`${BACKEND_API_URL}/auth/plan`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
+          const data = await res.json();
+          if (data && data.planInfo) {
+            setPlanInfo(data.planInfo);
+          }
+        } catch (e) {}
+      };
+
+      // Handler Login SQLite
+      const handleLogin = async (e) => {
+        e.preventDefault();
+        setAuthCargando(true);
+        setAuthError(null);
+        try {
+          const res = await fetch(`${BACKEND_API_URL}/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: loginUser, password: loginPass })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Credenciales inválidas. Verifica tu usuario y contraseña.');
+
+          localStorage.setItem('sisben_auth_token', data.token);
+          localStorage.setItem('sisben_user', JSON.stringify(data.user));
+          setUsuario(data.user);
+          if (data.user.planInfo) setPlanInfo(data.user.planInfo);
+        } catch (err) {
+          setAuthError(err.message);
+        } finally {
+          setAuthCargando(false);
+        }
+      };
+
+      // Handler Registro SQLite
+      const handleRegister = async (e) => {
+        e.preventDefault();
+        setAuthCargando(true);
+        setAuthError(null);
+
+        if (regPass !== regConfirmPass) {
+          setAuthError('Las contraseñas no coinciden.');
+          setAuthCargando(false);
+          return;
+        }
+
+        if (regPass.length < 6) {
+          setAuthError('La contraseña debe tener mínimo 6 caracteres.');
+          setAuthCargando(false);
+          return;
+        }
+
+        try {
+          const res = await fetch(`${BACKEND_API_URL}/auth/register`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              username: regUser,
+              password: regPass,
+              nombreCompleto: regNombre,
+              tipoDocumento: 'CC',
+              numeroDocumento: regDoc,
+              plan: 'GRATIS'
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error || 'Error al registrar usuario en la base de datos.');
+
+          localStorage.setItem('sisben_auth_token', data.token);
+          localStorage.setItem('sisben_user', JSON.stringify(data.user));
+          setAuthExito('¡Cuenta registrada exitosamente!');
+          setTimeout(() => {
+            setUsuario(data.user);
+            if (data.user.planInfo) setPlanInfo(data.user.planInfo);
+          }, 600);
+        } catch (err) {
+          setAuthError(err.message);
+        } finally {
+          setAuthCargando(false);
+        }
+      };
+
+      const handleLogout = () => {
+        localStorage.removeItem('sisben_auth_token');
+        localStorage.removeItem('sisben_user');
+        setUsuario(null);
+        setResultado(null);
+        setNumDoc('');
+        setError(null);
+        setMostrarHistorial(false);
+        setMostrarModalPlanes(false);
+        setProgramaSeleccionadoGold(null);
+        setPlanInfo({
+          plan: 'GRATIS',
+          esGold: false,
+          consultasRestantes: 5,
+          maxConsultasTrimestre: 5
+        });
+      };
+
+      const ejecutarConsulta = async (e) => {
+        if (e) e.preventDefault();
+        const clean = (numDoc || '').trim().replace(/\D/g, '');
+        if (!clean) {
+          setError('Por favor ingresa un número de identificación válido.');
+          return;
+        }
+
+        // Validación preventiva de cuota en Plan Gratis
+        if (!planInfo.esGold && planInfo.consultasRestantes <= 0) {
+          setError('Has alcanzado el límite de 5 consultas cada 3 meses de tu Plan Gratis.');
+          setMostrarModalPlanes(true);
+          return;
+        }
+
+        setCargando(true);
+        setError(null);
+        setResultado(null);
+
+        const token = localStorage.getItem('sisben_auth_token');
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+
+        try {
+          const res = await fetch(`${BACKEND_API_URL}/sisben/consulta?tipoDocumento=${encodeURIComponent(tipoDoc)}&numeroDocumento=${encodeURIComponent(clean)}`, {
+            headers
+          });
+          const data = await res.json();
+
+          if (res.status === 403 && data.limiteAlcanzado) {
+            setError(data.error || 'Has alcanzado el límite de 5 consultas cada 3 meses del Plan Gratis.');
+            if (data.planInfo) setPlanInfo(data.planInfo);
+            setMostrarModalPlanes(true);
+            setCargando(false);
+            return;
+          }
+
+          if (!res.ok || !data.encontrado) {
+            throw new Error(data.error || 'No se encontró registro para el documento en Sisbén IV ni en RUI de la Ventanilla Social del DNP.');
+          }
+
+          setResultado(data);
+          if (data.clasificacion?.grupo) {
+            setGrupoExplorador(data.clasificacion.grupo);
+          }
+          if (data.planInfo) {
+            setPlanInfo(data.planInfo);
+          } else {
+            cargarPlanUsuario();
+          }
+          setCargando(false);
+        } catch (errApi) {
+          setError(errApi.message || 'No fue posible consultar los datos en la Ventanilla Social del DNP.');
+          setCargando(false);
+        }
+      };
+
+      const handleCambiarPlan = async (nuevoPlan) => {
+        setCargandoCambioPlan(true);
+        setMensajePlan(null);
+        const token = localStorage.getItem('sisben_auth_token');
+        if (!token) return;
+
+        try {
+          const res = await fetch(`${BACKEND_API_URL}/auth/plan`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            },
+            body: JSON.stringify({ plan: nuevoPlan })
+          });
+          const data = await res.json();
+          if (data && data.planInfo) {
+            setPlanInfo(data.planInfo);
+            setUsuario(prev => prev ? { ...prev, plan: data.planInfo.plan } : null);
+          }
+          setMensajePlan(data.mensaje || `¡Plan actualizado a ${nuevoPlan}!`);
+          setTimeout(() => {
+            setCargandoCambioPlan(false);
+            setMostrarModalPlanes(false);
+          }, 700);
+        } catch (e) {
+          setMensajePlan('Error al actualizar el plan.');
+          setCargandoCambioPlan(false);
+        }
+      };
+
+      const abrirHistorial = async () => {
+        setMostrarHistorial(true);
+        setCargandoHistorial(true);
+        const token = localStorage.getItem('sisben_auth_token');
+        if (!token) return;
+        try {
+          const res = await fetch(`${BACKEND_API_URL}/sisben/historial`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
+          const data = await res.json();
+          if (data && data.historial) setHistorialItems(data.historial);
+        } catch (e) {
+        } finally {
+          setCargandoHistorial(false);
+        }
+      };
+
+      // PANTALLA INICIAL OBLIGATORIA: Si no ha iniciado sesión, no puede consultar
+      if (!usuario) {
+        return (
+          <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center p-3 sm:p-6 relative overflow-hidden font-sans">
+            {/* Brillo de fondo */}
+            <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-72 sm:w-96 h-72 sm:h-96 bg-blue-600/15 rounded-full blur-3xl pointer-events-none"></div>
+
+            <div className="w-full max-w-md bg-slate-900 rounded-3xl p-5 sm:p-8 border border-slate-800 shadow-2xl text-white relative z-10 backdrop-blur-xl animate-fadeIn my-auto">
+              <div className="text-center mb-6">
+                <div className="inline-flex w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-500 via-blue-600 to-red-600 items-center justify-center text-white text-xl mb-3 shadow-lg shadow-blue-500/20">
+                  🇨🇴
+                </div>
+                <h1 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+                  Ventanilla Social &amp; Sisbén IV
+                </h1>
+                <p className="text-slate-400 text-xs sm:text-sm mt-1 max-w-xs mx-auto">
+                  Inicia sesión o crea tu cuenta para consultar en vivo tu clasificación y beneficios del Estado.
+                </p>
+              </div>
+
+              {/* Selector Login / Registro */}
+              <div className="grid grid-cols-2 p-1 bg-slate-800/80 rounded-2xl border border-slate-700/60 mb-5 text-xs sm:text-sm font-bold">
+                <button
+                  type="button"
+                  onClick={() => { setTabAuth('login'); setAuthError(null); }}
+                  className={`py-2.5 rounded-xl transition-all duration-200 ${
+                    tabAuth === 'login'
+                      ? 'bg-blue-600 text-white shadow-md'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Iniciar Sesión
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setTabAuth('register'); setAuthError(null); }}
+                  className={`py-2.5 rounded-xl transition-all duration-200 ${
+                    tabAuth === 'register'
+                      ? 'bg-blue-600 text-white shadow-md'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Crear Cuenta
+                </button>
+              </div>
+
+              {authError && (
+                <div className="mb-4 p-3 rounded-xl bg-red-500/20 border border-red-500/40 text-red-200 text-xs flex items-center space-x-2 animate-fadeIn">
+                  <svg className="w-4 h-4 flex-shrink-0 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <span>{authError}</span>
+                </div>
+              )}
+
+              {authExito && (
+                <div className="mb-4 p-3 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 text-xs flex items-center space-x-2 animate-fadeIn">
+                  <svg className="w-4 h-4 flex-shrink-0 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span>{authExito}</span>
+                </div>
+              )}
+
+              {tabAuth === 'login' ? (
+                <form onSubmit={handleLogin} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                      Usuario o Correo Electrónico
+                    </label>
+                    <input
+                      type="text"
+                      value={loginUser}
+                      onChange={e => setLoginUser(e.target.value)}
+                      placeholder="ejemplo@correo.com"
+                      required
+                      className="w-full px-4 py-3 bg-slate-800 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 text-base sm:text-sm font-medium transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                      Contraseña
+                    </label>
+                    <input
+                      type="password"
+                      value={loginPass}
+                      onChange={e => setLoginPass(e.target.value)}
+                      placeholder="••••••••"
+                      required
+                      className="w-full px-4 py-3 bg-slate-800 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 text-base sm:text-sm font-medium transition-all"
+                    />
+                  </div>
+                  <div className="pt-2">
+                    <button
+                      type="submit"
+                      disabled={authCargando}
+                      className="w-full py-3.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm tracking-wide shadow-lg shadow-blue-600/30 transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-60 flex items-center justify-center space-x-2"
+                    >
+                      {authCargando ? (
+                        <span>Verificando credenciales...</span>
+                      ) : (
+                        <>
+                          <span>Entrar a la Plataforma</span>
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                          </svg>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <div className="pt-2 text-center text-xs text-slate-400">
+                    <span>¿No tienes una cuenta aún? </span>
+                    <button
+                      type="button"
+                      onClick={() => { setTabAuth('register'); setAuthError(null); }}
+                      className="text-blue-400 hover:text-blue-300 font-bold hover:underline"
+                    >
+                      Regístrate gratis aquí
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <form onSubmit={handleRegister} className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
+                      Nombre Completo *
+                    </label>
+                    <input
+                      type="text"
+                      value={regNombre}
+                      onChange={e => setRegNombre(e.target.value)}
+                      placeholder="Ej. Ana María Gómez"
+                      required
+                      className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 text-base sm:text-sm font-medium transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
+                      Cédula / Documento
+                    </label>
+                    <input
+                      type="text"
+                      value={regDoc}
+                      onChange={e => setRegDoc(e.target.value)}
+                      placeholder="Ej. 10203040"
+                      className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 text-base sm:text-sm font-medium transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
+                      Correo Electrónico o Usuario *
+                    </label>
+                    <input
+                      type="text"
+                      value={regUser}
+                      onChange={e => setRegUser(e.target.value)}
+                      placeholder="ana@correo.com"
+                      required
+                      className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 text-base sm:text-sm font-medium transition-all"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                        Contraseña *
+                      </label>
+                      <input
+                        type="password"
+                        value={regPass}
+                        onChange={e => setRegPass(e.target.value)}
+                        placeholder="Mínimo 6"
+                        required
+                        className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 text-base sm:text-xs font-medium"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                        Confirmar *
+                      </label>
+                      <input
+                        type="password"
+                        value={regConfirmPass}
+                        onChange={e => setRegConfirmPass(e.target.value)}
+                        placeholder="Repite clave"
+                        required
+                        className="w-full px-3 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500 text-base sm:text-xs font-medium"
+                      />
+                    </div>
+                  </div>
+                  <div className="pt-2">
+                    <button
+                      type="submit"
+                      disabled={authCargando}
+                      className="w-full py-3.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-sm tracking-wide shadow-lg shadow-blue-600/30 transition-all duration-200 hover:scale-105 active:scale-95 disabled:opacity-60 flex items-center justify-center space-x-2"
+                    >
+                      {authCargando ? (
+                        <span>Guardando en SQLite...</span>
+                      ) : (
+                        <>
+                          <span>Crear Cuenta y Entrar</span>
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                          </svg>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <div className="pt-1 text-center text-xs text-slate-400">
+                    <span>¿Ya tienes una cuenta creada? </span>
+                    <button
+                      type="button"
+                      onClick={() => { setTabAuth('login'); setAuthError(null); }}
+                      className="text-blue-400 hover:text-blue-300 font-bold hover:underline"
+                    >
+                      Inicia sesión aquí
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="mt-5 pt-4 border-t border-slate-800 text-center">
+                <p className="text-[11px] text-slate-500 flex items-center justify-center space-x-1.5">
+                  <svg className="w-3.5 h-3.5 text-blue-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                  </svg>
+                  <span>Acceso seguro • Conexión oficial Ventanilla Social DNP</span>
+                </p>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      const beneficiosFiltrados = resultado?.beneficios?.filter(b => {
+        if (categoriaFiltro === 'Todos') return true;
+        if (categoriaFiltro === 'Transferencias') return b.categoria === 'Transferencias';
+        if (categoriaFiltro === 'Educación') return b.categoria.includes('Educación');
+        if (categoriaFiltro === 'Vivienda') return b.categoria === 'Vivienda';
+        if (categoriaFiltro === 'Salud') return b.categoria === 'Salud';
+        if (categoriaFiltro === 'Adulto Mayor') return b.categoria === 'Adulto Mayor';
+        return true;
+      }) || [];
+
+      const infoActual = resultado?.clasificacion?.grupo ? GRUPOS_INFO[resultado.clasificacion.grupo] : null;
+      const esGold = planInfo.esGold || planInfo.plan === 'GOLD';
+
+      return (
+        <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800 overflow-x-hidden">
+          {/* Barra de Navegación Totalmente Responsiva */}
+          <header className="bg-slate-900 border-b border-slate-800 text-white sticky top-0 z-40 shadow-md">
+            <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
+              <div className="flex items-center space-x-2 sm:space-x-3 shrink-0">
+                <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-amber-500 via-blue-600 to-red-600 flex items-center justify-center font-black text-white text-sm sm:text-base shadow-md">
+                  🇨🇴
+                </div>
+                <div>
+                  <span className="font-extrabold text-sm sm:text-base tracking-tight text-white block leading-tight">
+                    <span className="inline sm:hidden">Sisbén IV</span>
+                    <span className="hidden sm:inline">Sisbén IV &amp; Ventanilla Social</span>
+                  </span>
+                  <span className="text-[9px] sm:text-[10px] text-slate-400 font-semibold tracking-wider uppercase block">
+                    República de Colombia • DNP
+                  </span>
+                </div>
+              </div>
+
+              {/* Acciones */}
+              <div className="flex items-center space-x-1.5 sm:space-x-3 shrink-0">
+                {/* Botón de Planes */}
+                <button
+                  onClick={() => setMostrarModalPlanes(true)}
+                  className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border transition-all duration-200 flex items-center space-x-1 hover:scale-105 active:scale-95 ${
+                    esGold
+                      ? 'bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 border-amber-400 shadow-sm shadow-amber-500/20'
+                      : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700 hover:border-slate-600'
+                  }`}
+                >
+                  <span>{esGold ? '👑 Gold' : 'Planes'}</span>
+                </button>
+
+                {/* Enlace Oficial Portal DNP */}
+                <a
+                  href={VENTANILLA_SOCIAL_ENDPOINT}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hidden md:inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold border border-slate-700 transition-all duration-200 hover:scale-105 active:scale-95"
+                >
+                  <span>Portal DNP</span>
+                  <svg className="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                  </svg>
+                </a>
+
+                {/* Historial */}
+                <button
+                  onClick={abrirHistorial}
+                  className="p-1.5 sm:px-3 sm:py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-xs font-semibold border border-slate-700 transition-all duration-200 flex items-center space-x-1 hover:scale-105 active:scale-95"
+                  title="Ver historial de consultas en la base de datos"
+                >
+                  <svg className="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                  <span className="hidden sm:inline">Historial</span>
+                </button>
+
+                {/* Usuario y Salir */}
+                <div className="flex items-center space-x-1.5 px-2.5 py-1 rounded-xl bg-slate-800 border border-slate-700 text-xs max-w-[100px] sm:max-w-[140px] truncate">
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${esGold ? 'bg-amber-400' : 'bg-emerald-400'}`}></span>
+                  <span className="font-bold text-slate-200 truncate text-[11px] sm:text-xs">
+                    {usuario.nombreCompleto || usuario.nombre || usuario.username}
+                  </span>
+                </div>
+
+                <button
+                  onClick={handleLogout}
+                  className="px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-red-600/20 hover:bg-red-600 text-red-300 hover:text-white border border-red-500/30 text-[11px] sm:text-xs font-semibold transition-all duration-200 hover:scale-105 active:scale-95"
+                >
+                  Salir
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* Hero Banner Limpio */}
+          <div className="bg-slate-900 text-white pt-6 sm:pt-10 pb-12 sm:pb-16 px-3 sm:px-4 text-center border-b border-slate-800">
+            <div className="max-w-3xl mx-auto">
+              <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 text-[11px] sm:text-xs font-semibold mb-3">
+                <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span>Conexión Oficial Ventanilla Social DNP</span>
+              </div>
+              <h2 className="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-white mb-2 sm:mb-3 leading-tight">
+                Consulta Oficial de Sisbén IV y Beneficios del Estado
+              </h2>
+              <p className="text-slate-300 text-xs sm:text-sm md:text-base max-w-xl mx-auto leading-relaxed px-2">
+                Ingresa tu documento de identidad para verificar tu clasificación socioeconómica y conocer a qué subsidios, transferencias y programas aplica tu hogar.
+              </p>
+
+              {/* Indicador de Cuota y Plan */}
+              <div className="mt-4 sm:mt-5 inline-flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700 text-xs text-center max-w-full">
+                {esGold ? (
+                  <>
+                    <span className="text-amber-400 font-bold">👑 Plan Gold Activo:</span>
+                    <span className="text-slate-200">Consultas Ilimitadas + Acompañamiento VIP</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-slate-400 font-semibold">Plan Gratis:</span>
+                    <span className="text-blue-400 font-bold">{planInfo.consultasRestantes} de 5 consultas restantes este trimestre</span>
+                    <button
+                      onClick={() => setMostrarModalPlanes(true)}
+                      className="text-amber-400 hover:text-amber-300 underline font-bold"
+                    >
+                      Mejorar a Gold
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Formulario Principal Adaptable */}
+          <main className="max-w-5xl w-full mx-auto px-3 sm:px-4 -mt-6 sm:-mt-8 pb-16 sm:pb-20 flex-1 relative z-20">
+            <div className="bg-white rounded-3xl shadow-xl shadow-slate-200/90 border border-slate-200 p-4 sm:p-8 backdrop-blur-lg">
+              <form onSubmit={ejecutarConsulta} className="grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-4 items-end">
+                <div className="sm:col-span-4">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                    Tipo de Documento
+                  </label>
+                  <select
+                    value={tipoDoc}
+                    onChange={(e) => setTipoDoc(e.target.value)}
+                    className="w-full px-3.5 py-3 bg-slate-50 border border-slate-300 rounded-xl text-slate-800 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition-all shadow-sm text-base sm:text-sm"
+                  >
+                    <option value="CC">Cédula de Ciudadanía (CC)</option>
+                    <option value="TI">Tarjeta de Identidad (TI)</option>
+                    <option value="CE">Cédula de Extranjería (CE)</option>
+                    <option value="PPT">Permiso por Protección Temporal (PPT)</option>
+                    <option value="RC">Registro Civil (RC)</option>
+                    <option value="PA">Pasaporte (PA)</option>
+                  </select>
+                </div>
+
+                <div className="sm:col-span-5">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                    Número de Identificación
+                  </label>
+                  <input
+                    type="text"
+                    value={numDoc}
+                    onChange={(e) => setNumDoc(e.target.value)}
+                    placeholder="Ingresa tu número de documento"
+                    className="w-full px-3.5 py-3 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-bold focus:outline-none focus:ring-2 focus:ring-blue-600 focus:bg-white transition-all shadow-sm text-base sm:text-sm"
+                  />
+                </div>
+
+                <div className="sm:col-span-3">
+                  <button
+                    type="submit"
+                    disabled={cargando}
+                    className="w-full py-3.5 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-lg shadow-blue-600/30 transition-all duration-200 hover:scale-105 active:scale-95 flex items-center justify-center space-x-2 disabled:opacity-60 text-sm"
+                  >
+                    {cargando ? (
+                      <span>Consultando DNP...</span>
+                    ) : (
+                      <>
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                        <span>Consultar</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+
+              {/* Mensaje de Error / Alerta */}
+              {error && (
+                <div className="mt-4 sm:mt-5 p-3.5 sm:p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-fadeIn">
+                  <div className="flex items-start space-x-2.5">
+                    <svg className="w-5 h-5 flex-shrink-0 text-amber-600 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                    <div>
+                      <strong className="block font-bold">Aviso del Sistema:</strong>
+                      <span>{error}</span>
+                    </div>
+                  </div>
+                  {!esGold && planInfo.consultasRestantes <= 0 ? (
+                    <button
+                      onClick={() => setMostrarModalPlanes(true)}
+                      className="w-full sm:w-auto shrink-0 px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 text-slate-950 font-black text-xs hover:scale-105 active:scale-95 transition-all shadow text-center"
+                    >
+                      👑 Desbloquear con Plan Gold
+                    </button>
+                  ) : null}
+                </div>
+              )}
+            </div>
+
+            {/* Resultados Oficiales DNP */}
+            {resultado && resultado.ciudadano && (
+              <div className="mt-6 sm:mt-8 space-y-6 sm:space-y-8 animate-fadeIn">
+                {/* Tarjeta de Ciudadano & Clasificación */}
+                <div className="bg-white rounded-3xl shadow-xl shadow-slate-200/80 border border-slate-200 overflow-hidden">
+                  <div className="p-4 sm:p-8 bg-slate-900 text-white">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6">
+                      <div className="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-4 sm:gap-5">
+                        <div className="relative shrink-0">
+                          <div className={`w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-gradient-to-br ${infoActual?.gradiente || 'from-blue-600 to-indigo-600'} flex flex-col items-center justify-center text-white font-black shadow-xl shadow-black/40 border border-white/20`}>
+                            <span className="text-[9px] sm:text-[10px] uppercase tracking-widest text-white/80">Grupo</span>
+                            <span className="text-3xl sm:text-4xl">{resultado.ciudadano.subgrupo || resultado.ciudadano.grupo}</span>
+                          </div>
+                          <span className="absolute -bottom-2 -right-1 px-2 py-0.5 rounded-md bg-emerald-500 text-white text-[9px] sm:text-[10px] font-black uppercase shadow">
+                            Válido
+                          </span>
+                        </div>
+
+                        <div className="min-w-0">
+                          <div className="flex items-center justify-center sm:justify-start space-x-2 mb-1">
+                            <span className="text-xs uppercase font-bold tracking-wider text-blue-400">
+                              {resultado.ciudadano.fuenteRegistro || 'Ventanilla Social DNP'}
+                            </span>
+                            {resultado.ciudadano.fichaSisben && (
+                              <>
+                                <span className="text-slate-600">•</span>
+                                <span className="text-xs text-slate-400 truncate max-w-[140px] sm:max-w-none">Ficha: {resultado.ciudadano.fichaSisben}</span>
+                              </>
+                            )}
+                          </div>
+                          <h3 className="text-xl sm:text-2xl md:text-3xl font-black text-white uppercase tracking-tight break-words">
+                            {resultado.ciudadano.nombreCompleto}
+                          </h3>
+                          <p className="text-slate-300 text-xs sm:text-sm mt-1 max-w-xl font-medium">
+                            {resultado.ciudadano.clasificacionTexto}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row md:flex-col gap-2 shrink-0 w-full md:w-auto">
+                        <a
+                          href={VENTANILLA_SOCIAL_ENDPOINT}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="w-full px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs sm:text-sm flex items-center justify-center space-x-2 transition-all hover:scale-105 active:scale-95 shadow-md shadow-blue-600/30"
+                        >
+                          <span>Validar en Portal DNP</span>
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                          </svg>
+                        </a>
+                        <button
+                          onClick={() => window.print()}
+                          className="w-full px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs flex items-center justify-center space-x-2 border border-slate-700 transition-all hover:scale-105 active:scale-95"
+                        >
+                          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                          </svg>
+                          <span>Imprimir Reporte</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 xs:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 p-4 sm:p-6 bg-slate-50 border-t border-slate-200 text-xs sm:text-sm">
+                    <div>
+                      <span className="text-slate-400 block text-[11px] font-semibold uppercase">Documento</span>
+                      <strong className="text-slate-800 block truncate">{resultado.ciudadano.tipoDocumento} - {resultado.ciudadano.numeroDocumento}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block text-[11px] font-semibold uppercase">Ubicación Encuesta</span>
+                      <strong className="text-slate-800 block truncate">
+                        {resultado.ciudadano.municipio || 'N/A'}{resultado.ciudadano.departamento ? ` (${resultado.ciudadano.departamento})` : ''}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block text-[11px] font-semibold uppercase">Fecha Consulta</span>
+                      <strong className="text-slate-800 block">{resultado.ciudadano.fechaConsulta || new Date().toISOString().split('T')[0]}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block text-[11px] font-semibold uppercase">Fuente Oficial</span>
+                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-blue-100 text-blue-800">
+                        ● {resultado.ciudadano.fuenteRegistro || 'DNP Oficial'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* BENEFICIOS Y PROGRAMAS SOCIALES */}
+                <div className="bg-white rounded-3xl shadow-xl shadow-slate-200/80 border border-slate-200 p-4 sm:p-8">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 sm:pb-6 border-b border-slate-200 gap-3">
+                    <div>
+                      <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-bold uppercase tracking-wider mb-2 border border-blue-200">
+                        <span>Focalización Social DNP</span>
+                      </div>
+                      <h4 className="text-xl sm:text-2xl font-black text-slate-900 leading-tight">
+                        Beneficios Oficiales para tu Grupo ({resultado.ciudadano.subgrupo || resultado.ciudadano.grupo})
+                      </h4>
+                      <p className="text-slate-500 text-xs sm:text-sm mt-1">
+                        Según la clasificación oficial, este hogar califica en <strong>{resultado.beneficios?.length || 0} programas sociales</strong>:
+                      </p>
+                    </div>
+
+                    <div className="flex items-center space-x-2 shrink-0 self-end sm:self-center">
+                      <span className="text-3xl sm:text-4xl font-black text-blue-600 block leading-tight">{resultado.beneficios?.length || 0}</span>
+                      <span className="text-xs text-slate-500 font-semibold leading-tight">Subsidios y Oferta</span>
+                    </div>
+                  </div>
+
+                  {/* Filtro por Categorías (Desplazable en móvil) */}
+                  <div className="flex flex-nowrap sm:flex-wrap overflow-x-auto py-4 sm:py-5 gap-2 -mx-2 px-2 sm:mx-0 sm:px-0">
+                    {['Todos', 'Transferencias', 'Educación', 'Vivienda', 'Salud', 'Adulto Mayor'].map(cat => (
+                      <button
+                        key={cat}
+                        onClick={() => setCategoriaFiltro(cat)}
+                        className={`px-3 sm:px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all duration-200 shrink-0 ${
+                          categoriaFiltro === cat
+                            ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Listado de Beneficios */}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-1">
+                    {beneficiosFiltrados.map(b => (
+                      <div
+                        key={b.id}
+                        className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 hover:border-blue-400 hover:shadow-lg transition-all duration-200 flex flex-col justify-between"
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-2 mb-2">
+                            <span className="text-[10px] sm:text-[11px] font-bold uppercase px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 border border-blue-200 truncate max-w-[200px]">
+                              {b.entidad}
+                            </span>
+                            <span className="text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0">
+                              {b.estadoCalculado || 'Elegible'}
+                            </span>
+                          </div>
+
+                          <h5 className="text-base sm:text-lg font-bold text-slate-900 mb-2">
+                            {b.nombre}
+                          </h5>
+
+                          <div className="mb-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center space-x-2 text-slate-800">
+                            <svg className="w-5 h-5 flex-shrink-0 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <div className="text-xs">
+                              <span className="font-semibold text-slate-500 block text-[11px]">Monto / Cobertura:</span>
+                              <strong className="text-slate-900">{b.monto}</strong>
+                            </div>
+                          </div>
+
+                          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-3">
+                            {b.resumen}
+                          </p>
+
+                          <div className="text-[11px] text-slate-500 bg-slate-50 p-2.5 rounded-xl border border-slate-100 mb-3">
+                            <strong className="text-slate-700">Requisitos clave:</strong> {b.requisitos}
+                          </div>
+                        </div>
+
+                        {/* Botón de Acompañamiento VIP Plan Gold */}
+                        <div className="pt-3 border-t border-slate-100 space-y-2">
+                          {b.guiaPostulacionGold ? (
+                            esGold ? (
+                              <button
+                                onClick={() => setProgramaSeleccionadoGold(b)}
+                                className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-600 hover:to-yellow-600 text-slate-950 font-black text-xs flex items-center justify-center space-x-2 transition-all duration-200 hover:scale-105 active:scale-95 shadow-md shadow-amber-500/20"
+                              >
+                                <span>👑 Ver Acompañamiento e Instrucciones VIP</span>
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() => setMostrarModalPlanes(true)}
+                                className="w-full py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center space-x-1.5 transition-all duration-200 hover:scale-105 active:scale-95 border border-slate-200"
+                              >
+                                <span>🔒 Desbloquear Instrucciones Paso a Paso (Plan Gold)</span>
+                              </button>
+                            )
+                          ) : null}
+
+                          <div className="flex items-center justify-between text-xs pt-1">
+                            <span className="text-slate-400 text-[11px]">
+                              Frecuencia: <strong className="text-slate-700">{b.frecuencia}</strong>
+                            </span>
+                            <a
+                              href={VENTANILLA_SOCIAL_ENDPOINT}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-blue-600 hover:text-blue-800 font-bold inline-flex items-center space-x-1 text-xs"
+                            >
+                              <span>Ventanilla Social</span>
+                              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
+                              </svg>
+                            </a>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </main>
+
+          {/* Modal Comparativa de Planes: Plan Gratis vs Plan Gold */}
+          {mostrarModalPlanes && (
+            <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto animate-fadeIn">
+              <div className="max-w-4xl w-full bg-slate-900 rounded-3xl p-4 sm:p-8 border border-slate-800 shadow-2xl text-white relative animate-slideUp my-4 sm:my-8 max-h-[92vh] overflow-y-auto">
+                <button
+                  onClick={() => setMostrarModalPlanes(false)}
+                  className="absolute top-3 right-3 sm:top-5 sm:right-5 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center font-bold text-xs sm:text-sm transition-all hover:scale-105 active:scale-95 z-10"
+                >
+                  ✕
+                </button>
+
+                <div className="text-center max-w-xl mx-auto mb-6 sm:mb-8 pt-2 sm:pt-0">
+                  <span className="text-[11px] sm:text-xs uppercase font-bold tracking-wider text-blue-400 block mb-1.5">
+                    Membresías y Acceso Oficial
+                  </span>
+                  <h3 className="text-xl sm:text-3xl md:text-4xl font-black tracking-tight text-white leading-tight">
+                    Elige el plan ideal para tu hogar
+                  </h3>
+                  <p className="text-slate-400 text-xs sm:text-sm mt-2 px-2">
+                    Compara el Plan Gratis (5 consultas cada 3 meses) y el Plan Gold con consultas ilimitadas y acompañamiento paso a paso.
+                  </p>
+                </div>
+
+                {mensajePlan && (
+                  <div className="mb-4 sm:mb-6 p-3.5 sm:p-4 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 text-xs sm:text-sm text-center font-bold animate-fadeIn">
+                    ✓ {mensajePlan}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+                  {/* Tarjeta Plan Gratis */}
+                  <div className={`p-4 sm:p-7 rounded-2xl sm:rounded-3xl border flex flex-col justify-between transition-all ${
+                    !esGold
+                      ? 'bg-slate-800/90 border-blue-500 shadow-xl'
+                      : 'bg-slate-800/40 border-slate-700/80'
+                  }`}>
+                    <div>
+                      <div className="flex items-center justify-between mb-3 sm:mb-4">
+                        <span className="px-2.5 py-0.5 rounded-full bg-slate-700 text-slate-300 text-[11px] sm:text-xs font-bold uppercase">
+                          {PLANES_CONFIG.GRATIS.badge}
+                        </span>
+                        {!esGold && (
+                          <span className="text-[11px] sm:text-xs font-extrabold text-blue-400 bg-blue-950/80 px-2 py-0.5 rounded-lg border border-blue-800">
+                            ✓ Tu Plan Actual
+                          </span>
+                        )}
+                      </div>
+
+                      <h4 className="text-xl sm:text-2xl font-black text-white">{PLANES_CONFIG.GRATIS.nombre}</h4>
+                      <p className="text-xs text-slate-400 mt-0.5">{PLANES_CONFIG.GRATIS.subtitulo}</p>
+
+                      <div className="mt-4 pb-4 border-b border-slate-700">
+                        <span className="text-2xl sm:text-3xl font-black text-white">{PLANES_CONFIG.GRATIS.precio}</span>
+                        <span className="text-xs text-slate-400 ml-2">/ Para siempre</span>
+                        <p className="text-xs font-semibold text-blue-400 mt-1">
+                          ⚡ {PLANES_CONFIG.GRATIS.consultas}
+                        </p>
+                      </div>
+
+                      <div className="mt-4 space-y-2 text-xs">
+                        <strong className="block text-slate-300 font-bold mb-1.5">Lo que incluye:</strong>
+                        {PLANES_CONFIG.GRATIS.caracteristicas.map((item, i) => (
+                          <div key={i} className="flex items-start space-x-2 text-slate-300">
+                            <span className="text-emerald-400 font-bold shrink-0">✓</span>
+                            <span>{item}</span>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="mt-4 pt-3 border-t border-slate-700/60 space-y-1.5 text-xs">
+                        <strong className="block text-slate-500 font-bold mb-1">No incluye:</strong>
+                        {PLANES_CONFIG.GRATIS.noIncluye.map((item, i) => (
+                          <div key={i} className="flex items-start space-x-2 text-slate-500">
+                            <span className="text-red-400/80 font-bold shrink-0">✕</span>
+                            <span>{item}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-5 sm:mt-6 pt-3 sm:pt-4 border-t border-slate-700">
+                      <button
+                        onClick={() => handleCambiarPlan('GRATIS')}
+                        disabled={!esGold || cargandoCambioPlan}
+                        className={`w-full py-3 rounded-2xl font-bold text-xs uppercase tracking-wider transition-all duration-200 ${
+                          !esGold
+                            ? 'bg-slate-700 text-slate-400 cursor-default'
+                            : 'bg-slate-700 hover:bg-slate-600 text-white hover:scale-105 active:scale-95'
+                        }`}
+                      >
+                        {!esGold ? 'Plan Activo' : 'Volver a Plan Gratis'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Tarjeta Plan Gold */}
+                  <div className={`p-4 sm:p-7 rounded-2xl sm:rounded-3xl border flex flex-col justify-between transition-all relative ${
+                    esGold
+                      ? 'bg-gradient-to-b from-slate-800 to-slate-900 border-amber-400 shadow-2xl shadow-amber-500/20 ring-2 ring-amber-400/30'
+                      : 'bg-gradient-to-b from-slate-800/80 to-slate-900 border-amber-500/60 shadow-xl hover:border-amber-400'
+                  }`}>
+                    <div>
+                      <div className="flex items-center justify-between mb-3 sm:mb-4">
+                        <span className="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 text-[11px] sm:text-xs font-black uppercase tracking-wider shadow">
+                          {PLANES_CONFIG.GOLD.badge}
+                        </span>
+                        {esGold && (
+                          <span className="text-[11px] sm:text-xs font-extrabold text-amber-300 bg-amber-950/80 px-2 py-0.5 rounded-lg border border-amber-600">
+                            👑 Membresía Activa
+                          </span>
+                        )}
+                      </div>
+
+                      <h4 className="text-xl sm:text-2xl font-black text-white flex items-center space-x-1.5">
+                        <span>{PLANES_CONFIG.GOLD.nombre}</span>
+                        <span className="text-amber-400">👑</span>
+                      </h4>
+                      <p className="text-xs text-slate-400 mt-0.5">{PLANES_CONFIG.GOLD.subtitulo}</p>
+
+                      <div className="mt-4 pb-4 border-b border-slate-700">
+                        <span className="text-2xl sm:text-3xl font-black text-amber-400">{PLANES_CONFIG.GOLD.precio}</span>
+                        <span className="text-xs text-slate-400 ml-2">/ Trimestre</span>
+                        <p className="text-xs font-extrabold text-emerald-400 mt-1">
+                          👑 {PLANES_CONFIG.GOLD.consultas}
+                        </p>
+                      </div>
+
+                      <div className="mt-4 space-y-2 text-xs">
+                        <strong className="block text-amber-300 font-bold mb-1.5">Beneficios VIP Exclusivos:</strong>
+                        {PLANES_CONFIG.GOLD.caracteristicas.map((item, i) => (
+                          <div key={i} className="flex items-start space-x-2 text-slate-200">
+                            <span className="text-amber-400 font-bold shrink-0">★</span>
+                            <span>{item}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="mt-5 sm:mt-6 pt-3 sm:pt-4 border-t border-slate-700">
+                      <button
+                        onClick={() => handleCambiarPlan('GOLD')}
+                        disabled={esGold || cargandoCambioPlan}
+                        className={`w-full py-3.5 rounded-2xl font-black text-xs uppercase tracking-wider transition-all duration-200 shadow-lg ${
+                          esGold
+                            ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30 cursor-default'
+                            : 'bg-gradient-to-r from-amber-400 via-amber-500 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-slate-950 shadow-amber-500/30 hover:scale-105 active:scale-95'
+                        }`}
+                      >
+                        {cargandoCambioPlan ? 'Actualizando...' : esGold ? '👑 Plan Gold Activo' : 'Activar Membresía Plan Gold'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Modal de Acompañamiento VIP Plan Gold */}
+          {programaSeleccionadoGold && (
+            <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto animate-fadeIn">
+              <div className="max-w-3xl w-full bg-slate-900 rounded-3xl p-4 sm:p-8 border border-amber-500/50 shadow-2xl text-white relative animate-slideUp my-4 sm:my-8 max-h-[92vh] overflow-y-auto">
+                <button
+                  onClick={() => setProgramaSeleccionadoGold(null)}
+                  className="absolute top-3 right-3 sm:top-5 sm:right-5 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center font-bold text-xs sm:text-sm transition-all hover:scale-105 active:scale-95 z-10"
+                >
+                  ✕
+                </button>
+
+                <div className="flex flex-col sm:flex-row items-start space-y-3 sm:space-y-0 sm:space-x-3.5 mb-5 sm:mb-6 pt-2 sm:pt-0">
+                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-tr from-amber-400 to-yellow-500 flex items-center justify-center text-slate-950 text-xl sm:text-2xl font-black shadow-lg shadow-amber-500/20 shrink-0">
+                    👑
+                  </div>
+                  <div>
+                    <div className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30 text-[10px] font-black uppercase tracking-wider mb-1">
+                      <span>★ Acompañamiento Exclusivo Plan Gold</span>
+                    </div>
+                    <h3 className="text-lg sm:text-2xl font-black text-white leading-tight">{programaSeleccionadoGold.nombre}</h3>
+                    <p className="text-xs sm:text-sm text-slate-400 mt-0.5">{programaSeleccionadoGold.entidad} • {programaSeleccionadoGold.monto}</p>
+                  </div>
+                </div>
+
+                <div className="p-3.5 sm:p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 mb-5 sm:mb-6 text-xs sm:text-sm text-amber-200">
+                  <strong className="block text-amber-300 font-bold mb-1">{programaSeleccionadoGold.guiaPostulacionGold?.titulo}</strong>
+                  Sigue esta ruta paso a paso validada por nuestros especialistas para postularte y asegurar tu asignación sin intermediarios.
+                </div>
+
+                {/* Pasos */}
+                <div className="space-y-3 sm:space-y-4 mb-5 sm:mb-6">
+                  <h4 className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-400">
+                    Ruta Oficial de Postulación Paso a Paso:
+                  </h4>
+                  <div className="space-y-2.5 sm:space-y-3">
+                    {programaSeleccionadoGold.guiaPostulacionGold?.pasos?.map((paso) => (
+                      <div
+                        key={paso.numero}
+                        className="p-3 sm:p-4 rounded-2xl bg-slate-800/80 border border-slate-700 flex items-start space-x-3 hover:border-amber-400/50 transition-all"
+                      >
+                        <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-amber-400 text-slate-950 font-black text-xs flex items-center justify-center shrink-0 mt-0.5 shadow">
+                          {paso.numero}
+                        </span>
+                        <div>
+                          <h5 className="font-bold text-white text-xs sm:text-sm">{paso.titulo}</h5>
+                          <p className="text-xs text-slate-300 mt-1 leading-relaxed">{paso.detalle}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Documentos Requeridos */}
+                {programaSeleccionadoGold.guiaPostulacionGold?.documentosRequeridos && (
+                  <div className="p-3.5 sm:p-4 rounded-2xl bg-slate-800/60 border border-slate-700 mb-5 sm:mb-6">
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-amber-400 mb-2">
+                      Documentación y Requisitos a Alistar:
+                    </h4>
+                    <ul className="space-y-1.5 text-xs text-slate-300">
+                      {programaSeleccionadoGold.guiaPostulacionGold.documentosRequeridos.map((doc, idx) => (
+                        <li key={idx} className="flex items-center space-x-2">
+                          <span className="text-amber-400">✓</span>
+                          <span>{doc}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Línea de Atención */}
+                {programaSeleccionadoGold.guiaPostulacionGold?.lineaAtencion && (
+                  <div className="p-3.5 rounded-2xl bg-blue-950/40 border border-blue-800/40 text-xs text-blue-200 mb-5 sm:mb-6">
+                    <strong className="block text-white font-bold mb-0.5">Canal de Contacto Oficial:</strong>
+                    {programaSeleccionadoGold.guiaPostulacionGold.lineaAtencion}
+                  </div>
+                )}
+
+                <div className="flex flex-col-reverse sm:flex-row justify-between items-center gap-2 pt-3 border-t border-slate-800">
+                  <button
+                    onClick={() => window.print()}
+                    className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs transition-all hover:scale-105 active:scale-95 text-center"
+                  >
+                    Imprimir Guía de Postulación
+                  </button>
+                  <button
+                    onClick={() => setProgramaSeleccionadoGold(null)}
+                    className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs transition-all hover:scale-105 active:scale-95 shadow text-center"
+                  >
+                    Entendido
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Modal Historial DB */}
+          {mostrarHistorial && (
+            <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 animate-fadeIn">
+              <div className="max-w-xl w-full bg-white rounded-3xl p-4 sm:p-6 shadow-2xl border border-slate-200 animate-slideUp max-h-[85vh] flex flex-col">
+                <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                  <h4 className="font-black text-slate-900 text-base">Historial de Consultas (Base de Datos)</h4>
+                  <button onClick={() => setMostrarHistorial(false)} className="text-slate-400 hover:text-slate-700 font-bold p-1">✕</button>
+                </div>
+                <div className="flex-1 overflow-y-auto py-3 space-y-2 text-xs">
+                  {cargandoHistorial ? (
+                    <p className="text-center py-6 text-slate-400">Cargando consultas de SQLite...</p>
+                  ) : historialItems.length === 0 ? (
+                    <p className="text-center py-6 text-slate-400">Aún no hay consultas registradas.</p>
+                  ) : (
+                    historialItems.map(item => (
+                      <div key={item.id} className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                        <div>
+                          <strong className="block text-slate-800 text-sm">{item.nombreCiudadano}</strong>
+                          <span className="text-slate-500 text-[11px]">{item.tipoDocumento} {item.numeroDocumento} • {item.municipio}</span>
+                        </div>
+                        <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold text-[11px]">Grupo {item.subgrupoSisben || item.grupoSisben}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Footer Minimalista */}
+          <footer className="bg-slate-900 text-slate-400 py-8 sm:py-10 px-4 border-t border-slate-800 text-xs">
+            <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+              <div>
+                <p className="font-bold text-slate-200 text-sm mb-1">
+                  Sisbén IV &amp; Ventanilla Social — Gobierno de Colombia
+                </p>
+                <p className="text-slate-400">
+                  Departamento Nacional de Planeación (DNP) • Base de datos persistente SQLite
+                </p>
+              </div>
+              <div className="flex flex-col sm:items-end gap-1">
+                <span className="text-slate-400">Endpoint oficial configurado:</span>
+                <a
+                  href={VENTANILLA_SOCIAL_ENDPOINT}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-blue-400 hover:text-blue-300 font-semibold underline"
+                >
+                  {VENTANILLA_SOCIAL_ENDPOINT}
+                </a>
+              </div>
+            </div>
+          </footer>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
